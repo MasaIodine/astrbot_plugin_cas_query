@@ -1,24 +1,65 @@
+import aiohttp
+import re
 from astrbot.api.event import filter, AstrMessageEvent, MessageEventResult
 from astrbot.api.star import Context, Star, register
 from astrbot.api import logger
 
-@register("helloworld", "YourName", "一个简单的 Hello World 插件", "1.0.0")
-class MyPlugin(Star):
+@register("cas_query", "MasaIodine", "查询 CAS 化学物质信息", "1.0.0")
+class CASQueryPlugin(Star):
     def __init__(self, context: Context):
         super().__init__(context)
 
-    async def initialize(self):
-        """可选择实现异步的插件初始化方法，当实例化该插件类之后会自动调用该方法。"""
+    # 使用 command 装饰器，直接获取用户输入的参数
+    @filter.command("cas")
+    async def on_cas_command(self, event: AstrMessageEvent, cas_nr: str = None):
+        if not cas_nr:
+            yield event.plain_result("❌ 请输入 CAS 号，例如：/cas 64-17-5")
+            return
 
-    # 注册指令的装饰器。指令名为 helloworld。注册成功后，发送 `/helloworld` 就会触发这个指令，并回复 `你好, {user_name}!`
-    @filter.command("helloworld")
-    async def helloworld(self, event: AstrMessageEvent):
-        """这是一个 hello world 指令""" # 这是 handler 的描述，将会被解析方便用户了解插件内容。建议填写。
-        user_name = event.get_sender_name()
-        message_str = event.message_str # 用户发的纯文本消息字符串
-        message_chain = event.get_messages() # 用户所发的消息的消息链 # from astrbot.api.message_components import *
-        logger.info(message_chain)
-        yield event.plain_result(f"Hello, {user_name}, 你发了 {message_str}!") # 发送一条纯文本消息
+        # 简单的格式校验
+        if not re.match(r'^\d{1,7}-\d{2}-\d$', cas_nr):
+            yield event.plain_result("❌ CAS 格式不正确，应为：数字-数字-数字")
+            return
 
-    async def terminate(self):
-        """可选择实现异步的插件销毁方法，当插件被卸载/停用时会调用。"""
+        # 调用 API
+        result = await self.fetch_chemical_info(cas_nr)
+        
+        if result:
+            msg = (
+                f"🧪 化学物质信息\n"
+                f"━━━━━━━━━━━━━━\n"
+                f"🔹 CAS 号: {cas_nr}\n"
+                f"🔹 名称: {result.get('name', '未知')}\n"
+                f"🔹 分子式: {result.get('formula', '未知')}\n"
+                f"🔹 分子量: {result.get('mw', '未知')} g/mol\n"
+                f"🔹 IUPAC名称: {result.get('iupac', '未知')}\n"
+                f"🔗 https://pubchem.ncbi.nlm.nih.gov/compound/{result.get('cid')}"
+            )
+            yield event.plain_result(msg)
+        else:
+            yield event.plain_result(f"❌ 未能从 PubChem 查找到 CAS {cas_nr} 的信息。")
+
+    async def fetch_chemical_info(self, cas: str):
+        """异步请求 PubChem API"""
+        cid_url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{cas}/cids/JSON"
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(cid_url, timeout=10) as resp:
+                    if resp.status != 200: return None
+                    data = await resp.json()
+                    cid = data['IdentifierList']['CID'][0]
+
+                prop_url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{cid}/property/MolecularFormula,MolecularWeight,IUPACName,Title/JSON"
+                async with session.get(prop_url, timeout=10) as resp:
+                    if resp.status != 200: return None
+                    prop_data = await resp.json()
+                    props = prop_data['PropertyTable']['Properties'][0]
+                    return {
+                        "cid": cid,
+                        "name": props.get('Title'),
+                        "formula": props.get('MolecularFormula'),
+                        "mw": props.get('MolecularWeight'),
+                        "iupac": props.get('IUPACName')
+                    }
+        except:
+            return None

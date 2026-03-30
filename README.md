@@ -1,14 +1,15 @@
-# astrbot-plugin-helloworld
+# AstrBot CAS 查询插件
 
-AstrBot 插件模板 / A template plugin for AstrBot plugin feature
+一个用于 AstrBot (v3) 的化学物质查询插件。输入 CAS 号自动获取化合物名称、分子式、分子量等信息。
 
-> [!NOTE]
-> This repo is just a template of [AstrBot](https://github.com/AstrBotDevs/AstrBot) Plugin.
-> 
-> [AstrBot](https://github.com/AstrBotDevs/AstrBot) is an agentic assistant for both personal and group conversations. It can be deployed across dozens of mainstream instant messaging platforms, including QQ, Telegram, Feishu, DingTalk, Slack, LINE, Discord, Matrix, etc. In addition, it provides a reliable and extensible conversational AI infrastructure for individuals, developers, and teams. Whether you need a personal AI companion, an intelligent customer support agent, an automation assistant, or an enterprise knowledge base, AstrBot enables you to quickly build AI applications directly within your existing messaging workflows.
+## 功能
+- 自动识别消息中的 CAS 号并返回详情。
+- 支持 `/cas [CAS号]` 手动查询。
+- 数据来源：PubChem API。
 
-# Supports
+## 安装方法
+在 AstrBot 管理面板的插件市场中，点击“通过链接安装”，输入此仓库地址：
+`https://github.com/MasaIodine/astrbot_plugin_cas_query`
 
-- [AstrBot Repo](https://github.com/AstrBotDevs/AstrBot)
-- [AstrBot Plugin Development Docs (Chinese)](https://docs.astrbot.app/dev/star/plugin-new.html)
-- [AstrBot Plugin Development Docs (English)](https://docs.astrbot.app/en/dev/star/plugin-new.html)
+## 依赖
+- aiohttp (插件加载时会自动安装)
